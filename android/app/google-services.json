@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "108563640140",
+    "project_id": "aiknowledgecompanion",
+    "storage_bucket": "aiknowledgecompanion.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:108563640140:android:7cdcd9304edfa1a00769e9",
+        "android_client_info": {
+          "package_name": "com.example.ai_knowledge_companion"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDIv4gtL5KxX9BAPsdUVVVz30vaDbdeQoU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

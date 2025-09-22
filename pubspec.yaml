@@ -1,22 +1,37 @@
 name: ai_knowledge_companion
-description: "AI-powered personal knowledge companion app."
+description: A Flutter AI-powered knowledge companion app
+publish_to: 'none'
 
-publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.0+1
+
 environment:
-  sdk: ^3.8.1
+  sdk: ">=2.19.0 <4.0.0"
+
 dependencies:
   flutter:
     sdk: flutter
 
-  cupertino_icons: ^1.0.8
+  # Compatible versions for older Flutter SDK
+  firebase_core: ^3.6.0
+  firebase_auth: ^5.3.0
+  cloud_firestore: ^5.4.5
+  provider: ^6.0.5
+  google_fonts: ^4.0.4
+  font_awesome_flutter: ^10.4.0
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+  image_picker: ^1.0.7
+  path_provider: ^2.1.2
+  file_picker: ^8.0.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
-
-  provider: ^6.1.2
-  flutter_lints: ^5.0.0
+  flutter_lints: ^2.0.3
+  hive_generator: ^2.0.1
+  build_runner: ^2.4.6
 
 flutter:
-
   uses-material-design: true
+  assets:
+    - assets/avatar-default.png
