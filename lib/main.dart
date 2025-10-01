@@ -1,4 +1,3 @@
-import 'package:ai_knowledge_companion/ui/screens/subject_resource_model.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -6,8 +5,12 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'auth/wrapper.dart';
 import 'core/app_theme.dart';
 import 'firebase_options.dart';
+import 'models/profile_manager.dart';
+import 'models/qa_chat_message.dart';
+import 'models/subject_resource_model.dart';
+import 'models/summary_model.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Initialize Firebase
@@ -18,24 +21,42 @@ void main() async {
   // Initialize Hive
   await Hive.initFlutter();
 
-  // Register Hive adapter for Resource/Subject model
+  // Register adapters
+  Hive.registerAdapter(SummaryAdapter());
   Hive.registerAdapter(SubjectResourceAdapter());
+  Hive.registerAdapter(QAChatMessageAdapter());
 
-  // Open user profile box (local storage for profile pic and name)
-  await Hive.openBox('userProfileBox');
+  // Open Hive boxes safely
+  await _openHiveBox<Summary>('summaries');
+  await _openHiveBox<SubjectResource>('resources');
+  await _openHiveBox<QAChatMessage>('qa_chat_messages');
 
-  runApp(const MyApp());
+  // Initialize profile manager
+  await ProfileManager.init();
+
+  runApp(const AiKnowledgeApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+// Reusable safe box opener
+Future<void> _openHiveBox<T>(String boxName) async {
+  try {
+    await Hive.openBox<T>(boxName);
+  } catch (e) {
+    debugPrint("Error opening $boxName box: $e");
+    await Hive.deleteBoxFromDisk(boxName); // delete corrupt box
+    await Hive.openBox<T>(boxName); // reopen clean
+  }
+}
+
+class AiKnowledgeApp extends StatelessWidget {
+  const AiKnowledgeApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home:  Wrapper(), // Wrapper decides login or home
+      home: Wrapper(),
     );
   }
 }

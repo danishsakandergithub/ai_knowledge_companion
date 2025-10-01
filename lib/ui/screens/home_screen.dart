@@ -1,10 +1,10 @@
 import 'dart:io';
+import 'package:ai_knowledge_companion/ui/screens/subject_hub_page.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../core/app_color.dart';
 import '../../models/profile_manager.dart';
-import 'subject_details.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -15,6 +15,14 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final profileManager = ProfileManager();
+
+  @override
+  void initState() {
+    super.initState();
+    ProfileManager.init().then((_) {
+      setState(() {});
+    });
+  }
 
   Future<void> _addSubjectDialog(BuildContext context) async {
     final controller = TextEditingController();
@@ -114,7 +122,9 @@ class _HomePageState extends State<HomePage> {
                     backgroundImage: profileManager.profileImagePath != null
                         ? FileImage(File(profileManager.profileImagePath!))
                         : null,
-                    child: profileManager.profileImagePath == null ? const Icon(Icons.person, size: 40) : null,
+                    child: profileManager.profileImagePath == null
+                        ? const Icon(Icons.person, size: 40)
+                        : null,
                   ),
                   const SizedBox(height: 10),
                   Text(profileName, style: const TextStyle(color: Colors.white, fontSize: 18)),
@@ -221,9 +231,9 @@ class _HomePageState extends State<HomePage> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => SubjectDetailsScreen(
-                            subjectId: doc.id,
-                            subjectName: subjectName,
+                          builder: (_) => SubjectHubPage(
+                            subjectId: doc.id,       // ✅ Pass ID
+                            subjectName: subjectName, // ✅ Pass Name
                           ),
                         ),
                       );
