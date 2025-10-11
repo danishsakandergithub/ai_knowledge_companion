@@ -1,7 +1,7 @@
-import 'package:ai_knowledge_companion/ui/screens/qa_chat_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:ai_knowledge_companion/ui/screens/resource_manager_screen.dart';
-import 'package:ai_knowledge_companion/ui/screens/summary_page.dart'; // Import SummaryPage
+import 'qa_chat_screen.dart';
+import 'resource_manager_screen.dart';
+import 'summary_page.dart';
 
 class SubjectHubPage extends StatelessWidget {
   final String subjectId;
@@ -45,7 +45,7 @@ class SubjectHubPage extends StatelessWidget {
         },
       },
       {
-        'title': 'Q/A Bot ',
+        'title': 'Q/A Bot',
         'onTap': () {
           Navigator.push(
             context,
@@ -70,7 +70,7 @@ class SubjectHubPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('$subjectName Hub'),
+        title: Text('$subjectName '),
       ),
       body: ListView.builder(
         padding: const EdgeInsets.all(12),

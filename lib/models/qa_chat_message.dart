@@ -1,29 +1,37 @@
-import 'package:hive/hive.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
-part 'qa_chat_message.g.dart';
-
-@HiveType(typeId: 4) // Ensure this ID is unique in your project
-class QAChatMessage extends HiveObject {
-  @HiveField(0)
-  String? id; // optional, since HiveObject already has a key
-
-  @HiveField(1)
-  String subjectId;
-
-  @HiveField(2)
-  String role; // "user" | "bot" | "error"
-
-  @HiveField(3)
-  String content;
-
-  @HiveField(4)
-  DateTime createdAt;
+class QAChatMessage {
+  final String id;
+  final String subjectId;
+  final String senderId;
+  final String message;
+  final DateTime timestamp;
 
   QAChatMessage({
-    this.id,
+    required this.id,
     required this.subjectId,
-    required this.role,
-    required this.content,
-    required this.createdAt,
+    required this.senderId,
+    required this.message,
+    required this.timestamp,
   });
+
+  factory QAChatMessage.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return QAChatMessage(
+      id: doc.id,
+      subjectId: data['subjectId'] ?? '',
+      senderId: data['senderId'] ?? '',
+      message: data['message'] ?? '',
+      timestamp: (data['timestamp'] as Timestamp).toDate(),
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'subjectId': subjectId,
+      'senderId': senderId,
+      'message': message,
+      'timestamp': timestamp,
+    };
+  }
 }

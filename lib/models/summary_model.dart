@@ -1,29 +1,44 @@
-import 'package:hive/hive.dart';
-
-part 'summary_model.g.dart';
-
-@HiveType(typeId: 1)
-class Summary extends HiveObject {
-  @HiveField(0)
+// lib/models/summary_model.dart
+class Summary {
   final String id;
-
-  @HiveField(1)
+  final String title;
+  final String fileUrl;
+  final String? filePath;
+  final String? textPreview;
   final String subjectId;
-
-  @HiveField(2)
-  final String title; // keep required
-
-  @HiveField(3)
-  final String summaryText; // keep required
-
-  @HiveField(4)
   final DateTime createdAt;
 
   Summary({
     required this.id,
-    required this.subjectId,
     required this.title,
-    required this.summaryText,
+    required this.fileUrl,
+    required this.subjectId,
     required this.createdAt,
+    this.filePath,
+    this.textPreview,
   });
+
+  factory Summary.fromMap(Map<String, dynamic> map) {
+    return Summary(
+      id: map['id'].toString(),
+      title: map['title'] ?? '',
+      fileUrl: map['file_url'] ?? '',
+      filePath: map['file_path'],
+      textPreview: map['text_preview'],
+      subjectId: map['subject_id'] ?? '',
+      createdAt: DateTime.parse(map['created_at']),
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'title': title,
+      'file_url': fileUrl,
+      'file_path': filePath,
+      'text_preview': textPreview,
+      'subject_id': subjectId,
+      'created_at': createdAt.toIso8601String(),
+    };
+  }
 }

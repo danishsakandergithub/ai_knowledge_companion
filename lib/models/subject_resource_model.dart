@@ -1,29 +1,36 @@
-import 'package:hive/hive.dart';
-
-part 'subject_resource_model.g.dart';
-
-@HiveType(typeId: 0)
-class SubjectResource extends HiveObject {
-  @HiveField(0)
+class SubjectResource {
   final String id;
-
-  @HiveField(1)
-  final String subjectId; // NEW field to link resource to subject
-
-  @HiveField(2)
-  final String name;
-
-  @HiveField(3)
-  final String path;
-
-  @HiveField(4)
-  final DateTime createdAt;
+  final String subjectId;
+  final String title;
+  final String fileUrl;
+  final DateTime uploadedAt;
 
   SubjectResource({
     required this.id,
     required this.subjectId,
-    required this.name,
-    required this.path,
-    required this.createdAt,
+    required this.title,
+    required this.fileUrl,
+    required this.uploadedAt,
   });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'subject_id': subjectId,
+      'title': title,
+      'file_url': fileUrl,
+      'uploaded_at': uploadedAt.toIso8601String(),
+    };
+  }
+
+  factory SubjectResource.fromMap(Map<String, dynamic> map) {
+    return SubjectResource(
+      id: map['id']?.toString() ?? '',
+      subjectId: map['subject_id'] ?? '',
+      title: map['title'] ?? '',
+      fileUrl: map['file_url'] ?? '',
+      uploadedAt: map['uploaded_at'] != null
+          ? DateTime.parse(map['uploaded_at'])
+          : DateTime.now(),
+    );
+  }
 }

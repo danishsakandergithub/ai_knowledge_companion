@@ -1,16 +1,19 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:hive_flutter/hive_flutter.dart';
-import 'package:ai_knowledge_companion/models/summary_model.dart';
-import 'package:ai_knowledge_companion/models/subject_resource_model.dart';
 import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/app_color.dart';
 
 class NewSummaryPage extends StatefulWidget {
   final String subjectId;
   final String subjectName;
 
-  const NewSummaryPage({Key? key, required this.subjectId, required this.subjectName}) : super(key: key);
+  const NewSummaryPage({
+    Key? key,
+    required this.subjectId,
+    required this.subjectName,
+  }) : super(key: key);
 
   @override
   State<NewSummaryPage> createState() => _NewSummaryPageState();
@@ -20,136 +23,137 @@ class _NewSummaryPageState extends State<NewSummaryPage> {
   final TextEditingController _textController = TextEditingController();
   String? _summaryText;
   bool _isLoading = false;
-  SubjectResource? _selectedResource;
 
-  late Box<Summary> summaryBox;
-  late Box<SubjectResource> resourceBox;
+  final supabase = Supabase.instance.client;
 
-  @override
-  void initState() {
-    super.initState();
-    summaryBox = Hive.box<Summary>('summaries');
-    resourceBox = Hive.box<SubjectResource>('resources');
-  }
-
-  Future<void> _selectResourceDialog() async {
-    final resources = resourceBox.values
-        .where((r) => r.subjectId == widget.subjectId)
-        .toList();
-
-    await showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Select Resource"),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: resources.length,
-            itemBuilder: (_, index) {
-              final res = resources[index];
-              return ListTile(
-                title: Text(res.name),
-                onTap: () {
-                  _selectedResource = res;
-                  Navigator.pop(context);
-                },
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Split text into chunks of max `chunkSize` words
-  /// (Kept for fallback use, but not used in the current flow)
-  // List<String> _splitIntoChunks(String text, int chunkSize) {
-  //   final words = text.split(RegExp(r'\s+'));
-  //   List<String> chunks = [];
-  //   for (var i = 0; i < words.length; i += chunkSize) {
-  //     final end = (i + chunkSize < words.length) ? i + chunkSize : words.length;
-  //     chunks.add(words.sublist(i, end).join(' '));
-  //   }
-  //   return chunks;
-  // }
-
-  Future<String> _getSummaryFromHuggingFace(String text) async {
-    const token = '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';
-    // Use the model that is hosted and available
+  /// HuggingFace API call
+  Future<String> _getSummaryFromHuggingFace(String inputText) async {
+    const token = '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'; // 🔒 Replace with your own
     final url = Uri.parse(
-      'https://api-inference.huggingface.co/models/sshleifer/distilbart-cnn-12-6',
-    );
+        'https://api-inference.huggingface.co/models/sshleifer/distilbart-cnn-12-6');
 
     final response = await http.post(
       url,
       headers: {
         'Authorization': 'Bearer $token',
-        'Content-Type': 'application/json',
+        'Content-Type': 'application/json'
       },
       body: jsonEncode({
-        "inputs": text,
-        "parameters": {
-          "max_length": 200,
-          "min_length": 50,
-          "do_sample": false,
-          "clean_up_tokenization_spaces": true,
-        }
+        "inputs": inputText,
+        "parameters": {"max_length": 500, "min_length": 50, "do_sample": false}
       }),
     );
 
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);
-      if (data is List && data.isNotEmpty && data[0]["summary_text"] != null) {
-        return data[0]["summary_text"];
+
+      if (data is List && data.isNotEmpty && data[0]['summary_text'] != null) {
+        return data[0]['summary_text'];
+      } else if (data is Map && data['summary_text'] != null) {
+        return data['summary_text'];
       } else {
-        return data.toString();
+        return "No summary generated.";
       }
     } else {
-      throw Exception('Failed to summarize text: ${response.body}');
+      throw Exception("Failed: ${response.statusCode} ${response.body}");
     }
   }
 
-
-  Future<void> _generateSummary() async {
-    setState(() => _isLoading = true);
-
-    String inputText = _textController.text;
-
-    // If resource selected, read its content
-    if (_selectedResource != null) {
-      final file = File(_selectedResource!.path);
-      inputText = await file.readAsString();
+  /// Split text into chunks
+  List<String> _chunkText(String text, {int chunkSize = 2000}) {
+    List<String> chunks = [];
+    for (int i = 0; i < text.length; i += chunkSize) {
+      int end = (i + chunkSize < text.length) ? i + chunkSize : text.length;
+      chunks.add(text.substring(i, end));
     }
+    return chunks;
+  }
 
-    if (inputText.trim().isEmpty) {
+  /// Generate summary from pasted text with chunking
+  Future<void> _generateTextSummary() async {
+    final inputText = _textController.text.trim();
+
+    if (inputText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("No text or resource selected")),
+        const SnackBar(content: Text("Please enter text to summarize")),
       );
-      setState(() => _isLoading = false);
       return;
     }
 
+    setState(() => _isLoading = true);
+
     try {
-      // ✅ One-shot summarization (no chunking)
-      final summaryResult = await _getSummaryFromHuggingFace(inputText);
+      final chunks = _chunkText(inputText);
+      String combinedSummary = "";
 
-      _summaryText = summaryResult;
+      for (String chunk in chunks) {
+        final summary = await _getSummaryFromHuggingFace(chunk);
+        combinedSummary += summary + "\n\n";
+      }
 
-      // Save to Hive
-      final summary = Summary(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        subjectId: widget.subjectId,
-        title: _selectedResource?.name ?? "Pasted Text Summary",
-        summaryText: _summaryText!,
-        createdAt: DateTime.now(),
-      );
-      await summaryBox.put(summary.id, summary);
+      if (!mounted) return;
+      setState(() => _summaryText = combinedSummary.trim());
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("Error generating summary: $e")),
       );
     } finally {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+    }
+  }
+
+  /// Save summary to Supabase
+  Future<void> _saveSummary() async {
+    if (_summaryText == null || _summaryText!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("No summary to save")),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      final fileName =
+          'summaries/${widget.subjectId}_${DateTime.now().millisecondsSinceEpoch}.txt';
+      final bytes = Uint8List.fromList(utf8.encode(_summaryText!));
+
+      await supabase.storage
+          .from('files')
+          .uploadBinary(fileName, bytes, fileOptions: const FileOptions(upsert: true));
+
+      final fileUrl = supabase.storage.from('files').getPublicUrl(fileName);
+
+      await supabase.from('summaries').insert({
+        'subject_id': widget.subjectId,
+        'subject_name': widget.subjectName,
+        'title': 'Text Summary - ${DateTime.now().toString().substring(0, 16)}',
+        'file_url': fileUrl,
+        'text_preview': _summaryText!.length > 100
+            ? '${_summaryText!.substring(0, 100)}...'
+            : _summaryText!,
+        'summary_type': 'text',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      });
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Summary saved successfully!")),
+      );
+
+      setState(() {
+        _textController.clear();
+        _summaryText = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Error saving summary: $e")),
+      );
+    } finally {
+      if (!mounted) return;
       setState(() => _isLoading = false);
     }
   }
@@ -159,61 +163,46 @@ class _NewSummaryPageState extends State<NewSummaryPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text("${widget.subjectName} - New Summary"),
+        backgroundColor: AppColors.appBar,
       ),
+      backgroundColor: AppColors.background,
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _selectResourceDialog,
-                    child: Text(_selectedResource == null
-                        ? "Select Resource"
-                        : _selectedResource!.name),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _generateSummary,
-                    child: _isLoading
-                        ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                        : const Text("Generate Summary"),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Expanded(
-              child: SingleChildScrollView(
-                child: _summaryText == null
-                    ? TextField(
-                  controller: _textController,
-                  maxLines: null,
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
-                    hintText: "Paste text here to summarize",
-                  ),
-                )
-                    : Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(_summaryText!),
-                ),
+            TextField(
+              controller: _textController,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                hintText: "Paste or type text here...",
+                border: OutlineInputBorder(),
               ),
             ),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              onPressed: _isLoading ? null : _generateTextSummary,
+              child: const Text("Summarize Text"),
+            ),
+            const SizedBox(height: 20),
+            if (_isLoading) const CircularProgressIndicator(),
+            if (_summaryText != null && !_isLoading)
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Card(
+                    color: Colors.grey[800],
+                    child: Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: Text(_summaryText!),
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 10),
+            if (_summaryText != null && !_isLoading)
+              ElevatedButton(
+                onPressed: _saveSummary,
+                child: const Text("Save Summary"),
+              ),
           ],
         ),
       ),
